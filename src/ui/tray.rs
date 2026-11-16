@@ -52,11 +52,15 @@ impl Tray {
             &PredefinedMenuItem::separator(),
             &quit,
         ])?;
-        let icon = TrayIconBuilder::new()
+        let builder = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
-            .with_icon_templated(icon())
-            .with_tooltip("Stash")
-            .build()?;
+            .with_tooltip("Stash");
+        // Template icons (auto light/dark) only exist on macOS.
+        #[cfg(target_os = "macos")]
+        let builder = builder.with_icon_templated(icon());
+        #[cfg(not(target_os = "macos"))]
+        let builder = builder.with_icon(icon());
+        let icon = builder.build()?;
         Ok(Self {
             _icon: icon,
             status,
