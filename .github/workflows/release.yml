@@ -30,9 +30,11 @@ jobs:
           APP=dist/Stash.app
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
           cp dist/stash "$APP/Contents/MacOS/stash"
+          cp assets/icon.icns "$APP/Contents/Resources/icon.icns"
           sed "s/__VERSION__/$VERSION/g" packaging/macos/Info.plist > "$APP/Contents/Info.plist"
           codesign --force --deep --sign - "$APP"
-          hdiutil create -volname Stash -srcfolder "$APP" -ov -format UDZO "dist/Stash-$VERSION-macos-universal.dmg"
+          mkdir -p dist/dmg && cp -R "$APP" dist/dmg/ && ln -s /Applications dist/dmg/Applications
+          hdiutil create -volname Stash -srcfolder dist/dmg -ov -format UDZO "dist/Stash-$VERSION-macos-universal.dmg"
           # Archive used by the in-app updater (binary at the archive root).
           (cd dist && zip "stash-$VERSION-macos-update.zip" stash)
       - uses: softprops/action-gh-release@v2

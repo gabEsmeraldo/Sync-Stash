@@ -1,6 +1,17 @@
-# Stash
+<p align="center">
+  <img src="assets/icon-256.png" width="128" height="128" alt="Stash icon">
+</p>
 
-Keep a local copy of the music you love on Spotify.
+<h1 align="center">Stash</h1>
+
+<p align="center">Keep a local copy of the music you love on Spotify.</p>
+
+<p align="center">
+  <a href="../../releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/gabEsmeraldo/Sync-Stash?style=flat-square&color=6d5dfc"></a>
+  <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/gabEsmeraldo/Sync-Stash/ci.yml?branch=main&style=flat-square&label=CI"></a>
+  <img alt="Platforms" src="https://img.shields.io/badge/macOS%20%7C%20Windows-3b2fb8?style=flat-square">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-ffd166?style=flat-square">
+</p>
 
 Stash is a small desktop app (macOS and Windows) that lives in the menu bar / system tray. Pick the Spotify playlists you care about, plus your Liked Songs and Liked Albums, and Stash downloads whatever is missing into a plain folder of tagged MP3s, ready for an iPod, a phone, or any player. Run it by hand or let it check once a day.
 

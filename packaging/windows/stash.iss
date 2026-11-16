@@ -14,6 +14,8 @@ OutputBaseFilename=Stash-{#AppVersion}-windows-x64-setup
 Compression=lzma2
 SolidCompression=yes
 DisableProgramGroupPage=yes
+SetupIconFile=..\..\assets\icon.ico
+UninstallDisplayIcon={app}\stash.exe
 
 [Files]
 Source: "..\..\target\release\stash.exe"; DestDir: "{app}"; Flags: ignoreversion

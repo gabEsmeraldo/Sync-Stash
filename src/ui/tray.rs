@@ -20,21 +20,22 @@ pub struct Tray {
     quit_id: tray_icon::menu::MenuId,
 }
 
-/// A simple stacked-crate glyph drawn at runtime, so no asset is needed.
+/// Monochrome glyph (vinyl over a box); macOS tints it as a template.
 fn icon() -> Icon {
-    const N: u32 = 32;
-    let mut rgba = vec![0u8; (N * N * 4) as usize];
-    for y in 0..N {
-        for x in 0..N {
-            let in_box = |y0: u32, y1: u32| y >= y0 && y < y1 && x >= 4 && x < 28;
-            let on = in_box(5, 12) || in_box(14, 21) || in_box(23, 30);
-            if on {
-                let i = ((y * N + x) * 4) as usize;
-                rgba[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
-            }
-        }
+    let img = image::load_from_memory(include_bytes!("../../assets/tray.png"))
+        .expect("tray icon")
+        .into_rgba8();
+    let (w, h) = img.dimensions();
+    #[allow(unused_mut)]
+    let mut rgba = img.into_raw();
+    // On Windows the taskbar is usually dark: draw the glyph white.
+    #[cfg(not(target_os = "macos"))]
+    for px in rgba.chunks_exact_mut(4) {
+        px[0] = 255;
+        px[1] = 255;
+        px[2] = 255;
     }
-    Icon::from_rgba(rgba, N, N).expect("icon")
+    Icon::from_rgba(rgba, w, h).expect("icon")
 }
 
 impl Tray {
