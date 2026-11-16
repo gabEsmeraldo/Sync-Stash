@@ -1,0 +1,11 @@
+pub mod autostart;
+pub mod config;
+pub mod db;
+pub mod downloader;
+pub mod engine;
+pub mod library;
+pub mod matcher;
+pub mod model;
+pub mod spotify;
+pub mod tools;
+pub mod updater;
