@@ -17,6 +17,24 @@ Stash is a small desktop app (macOS and Windows) that lives in the menu bar / sy
 
 > **Personal use only.** Stash finds each track on YouTube Music / YouTube and downloads the audio with [yt-dlp](https://github.com/yt-dlp/yt-dlp). Respect the terms of the services you use and the rights of artists in your country.
 
+<p align="center">
+  <img src="docs/screenshots/tray.png" alt="Stash tray icon in the macOS menu bar" width="420">
+</p>
+
+## Features
+
+- **Menu bar / tray app** written in Rust with [GPUI](https://www.gpui.rs/) (the UI framework behind Zed) and `tray-icon`; template icon that follows light/dark mode on macOS.
+- **Spotify login with PKCE**: no client secret, no backend server. Tokens are stored locally and refreshed automatically.
+- **Pick what to keep**: any of your playlists, plus Liked Songs and Liked Albums.
+- **Smart matching**: YouTube Music first, then YouTube, scored on title, artist and duration with confidence thresholds (≥ 0.80 auto, ≥ 0.60 flagged for review).
+- **Fully tagged files**: title, artists, album, track/disc, year, ISRC, cover art and optional lyrics.
+- **Never downloads twice**: existing files are adopted by Spotify ID, ISRC or artist + title.
+- **Daily automatic sync**, launch at login, desktop notifications and self-updates from GitHub Releases.
+- **Parallel downloads** (configurable concurrency) on a dedicated engine thread, so the UI never blocks.
+- MP3, M4A (AAC) or Opus output at 128–320 kbps.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit together.
+
 ## How it works
 
 1. Reads your playlists, Liked Songs and Liked Albums from the Spotify Web API.
@@ -42,13 +60,26 @@ Note that YouTube audio tops out around 160 kbps Opus / 128–256 kbps AAC, so c
 
 Stash downloads its own copies of `yt-dlp`, `ffmpeg` and `deno` the first time it needs them (or uses the ones on your PATH) and keeps yt-dlp up to date.
 
-## Building
+## Building from source
 
-Requires Rust (stable) and, on macOS, Xcode command line tools.
+Requires Rust (stable, edition 2024) and, on macOS, the Xcode command line tools (`xcode-select --install`). The first build compiles GPUI and takes several minutes.
 
 ```bash
-cargo run
+git clone https://github.com/gabEsmeraldo/Sync-Stash.git
+cd Sync-Stash
+cargo run              # debug build, opens the window
+cargo run -- --background   # start hidden in the tray (what launch-at-login uses)
+cargo build --release  # optimized binary in target/release/stash
 ```
+
+There are no environment variables to set. The only configuration Stash needs is your Spotify **Client ID**, which you paste into the app (see Setup). It is saved with the rest of the settings in:
+
+| OS | Data folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/Stash/` |
+| Windows | `%APPDATA%\Stash\` |
+
+That folder holds `settings.json`, `spotify_tokens.json`, the SQLite database `stash.db` and a `bin/` folder with the downloaded `yt-dlp`, `ffmpeg` and `deno`. Delete it to reset Stash completely. Logging goes to stderr; it is filtered to `stash=info`.
 
 `cargo test` runs the unit tests; `cargo test -- --ignored end_to_end` does a real search and download.
 
