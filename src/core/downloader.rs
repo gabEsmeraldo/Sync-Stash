@@ -47,7 +47,8 @@ fn download_once(
     let ext = settings.format.ext();
     let ffmpeg_dir = tools.ffmpeg.parent().unwrap_or(Path::new("."));
 
-    let mut child = command(&tools.ytdlp)
+    let mut child = tools
+        .ytdlp_command()
         .args(["-f", "bestaudio/best", "-x", "--no-playlist", "--newline", "--no-warnings"])
         .args(["--audio-format", ext])
         .args(["--audio-quality", &format!("{}K", settings.bitrate)])
