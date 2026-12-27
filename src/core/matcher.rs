@@ -9,7 +9,7 @@ use anyhow::Result;
 use serde_json::{Value, json};
 
 use super::model::Track;
-use super::tools::{Tools, command};
+use super::tools::Tools;
 
 pub const HIGH_CONFIDENCE: f32 = 0.80;
 pub const MEDIUM_CONFIDENCE: f32 = 0.60;
@@ -113,7 +113,8 @@ fn search_music(query: &str) -> Result<Vec<Candidate>> {
 }
 
 fn search_youtube(query: &str, tools: &Tools) -> Result<Vec<Candidate>> {
-    let out = command(&tools.ytdlp)
+    let out = tools
+        .ytdlp_command()
         .args(["--flat-playlist", "-J", "--no-warnings"])
         .arg(format!("ytsearch5:{query}"))
         .output()?;

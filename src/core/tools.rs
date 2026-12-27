@@ -15,6 +15,7 @@ pub struct Tools {
     pub ytdlp: PathBuf,
     pub ffmpeg: PathBuf,
     pub ffprobe: PathBuf,
+    pub deno: PathBuf,
 }
 
 const EXE: &str = if cfg!(windows) { ".exe" } else { "" };
@@ -59,6 +60,7 @@ impl Tools {
             ytdlp: find("yt-dlp")?,
             ffmpeg: find("ffmpeg")?,
             ffprobe: find("ffprobe")?,
+            deno: find("deno")?,
         })
     }
 
@@ -68,7 +70,8 @@ impl Tools {
             log("Downloading yt-dlp…".into());
             install_ytdlp()?;
         }
-        if find("deno").is_none() && find("node").is_none() && find("bun").is_none() {
+        // yt-dlp only enables deno by default, so an installed node or bun is no substitute.
+        if find("deno").is_none() {
             log("Downloading deno (needed by yt-dlp)…".into());
             install_deno()?;
         }
@@ -77,6 +80,17 @@ impl Tools {
             install_ffmpeg()?;
         }
         Self::locate().context("helpers missing after install")
+    }
+
+    /// A yt-dlp `Command` told exactly where deno is. Otherwise yt-dlp resolves
+    /// every PATH entry looking for it, and one unreadable entry (such as an
+    /// nvm-for-windows junction, WinError 448) aborts the whole download.
+    pub fn ytdlp_command(&self) -> Command {
+        let mut runtime = std::ffi::OsString::from("deno:");
+        runtime.push(&self.deno);
+        let mut cmd = command(&self.ytdlp);
+        cmd.args(["--no-js-runtimes", "--js-runtimes"]).arg(runtime);
+        cmd
     }
 
     /// Ask yt-dlp to update itself, but only if Stash owns the binary.
@@ -174,4 +188,22 @@ fn install_ffmpeg() -> Result<()> {
         bail!("Install ffmpeg with your package manager");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ytdlp_gets_explicit_deno_path() {
+        let tools = Tools {
+            ytdlp: "yt-dlp".into(),
+            ffmpeg: "ffmpeg".into(),
+            ffprobe: "ffprobe".into(),
+            deno: r"C:\Stash Data\bin\deno.exe".into(),
+        };
+        let cmd = tools.ytdlp_command();
+        let args: Vec<_> = cmd.get_args().map(|a| a.to_str().unwrap()).collect();
+        assert_eq!(args, ["--no-js-runtimes", "--js-runtimes", r"deno:C:\Stash Data\bin\deno.exe"]);
+    }
 }
