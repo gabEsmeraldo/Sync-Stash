@@ -39,7 +39,7 @@ flowchart LR
 ## UI layer (`src/ui`)
 
 - **`app.rs`** holds the `Stash` entity: the latest `EngineState` snapshot, the local copy of `Settings`, the active tab and per-row text inputs. A GPUI task ticks every 250 ms: it copies a fresh snapshot from the engine, polls the tray for clicks, updates the tray status line and fires the daily sync when the configured hour (`sync_hour`) arrives and `auto_sync` is on.
-- Tabs: **Library** (sources with checkboxes and progress), **Queue** (active jobs with stage and progress), **Review** (low/medium-confidence tracks: accept, retry one or all, or paste a YouTube URL) and **Settings** (Client ID, music folder picker, format, bitrate, concurrency, daily sync, lyrics, launch at login, auto-update).
+- Tabs: **Library** (sources with checkboxes and progress), **Queue** (active jobs with stage and progress), **Review** (low/medium-confidence tracks: accept, retry one or all, or paste a YouTube URL) and **Settings** (Client ID, music folder picker, format, bitrate, concurrency, daily sync, lyrics, launch at login, keep running when closed, auto-update).
 - **`tray.rs`** builds the menu (status · Sync now · Open · Quit) with `tray-icon`; on macOS the icon is a template image so it follows the menu bar's light/dark appearance.
 - **`text_input.rs`** is a small hand-written text field (GPUI 0.2 ships no input widget), and `theme.rs` holds the colour palette.
 - Updates are checked on GPUI's background executor (`updater.rs`, using `self_update` against this repo's GitHub Releases), so network I/O never runs on the UI thread.
@@ -107,6 +107,8 @@ File and folder names are sanitised so they are valid on both macOS and Windows 
 
 ## Platform glue
 
+- `instance.rs`: one running copy per user on Windows; a second launch shows the first one's window and exits.
+- `native_window.rs`: hides the window on Windows instead of closing it, because GPUI quits there when the last window closes.
 - `autostart.rs`: a LaunchAgent on macOS, a `HKCU\...\Run` registry value on Windows.
 - `build.rs` + `packaging/`: Windows resources via `winresource`, macOS `Info.plist` (LSUIElement menu-bar app), Inno Setup script for the Windows installer.
 - `.github/workflows/ci.yml` runs `cargo test` and a release build on macOS and Windows; `release.yml` builds the `.dmg` and installer when a `v*` tag is pushed.

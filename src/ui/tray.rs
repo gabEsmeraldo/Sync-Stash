@@ -20,22 +20,18 @@ pub struct Tray {
     quit_id: tray_icon::menu::MenuId,
 }
 
-/// Monochrome glyph (vinyl over a box); macOS tints it as a template.
+/// macOS gets a monochrome glyph that it tints as a template. Elsewhere the
+/// taskbar can be light or dark, so use the coloured app icon.
 fn icon() -> Icon {
-    let img = image::load_from_memory(include_bytes!("../../assets/tray.png"))
-        .expect("tray icon")
-        .into_rgba8();
-    let (w, h) = img.dimensions();
-    #[allow(unused_mut)]
-    let mut rgba = img.into_raw();
-    // On Windows the taskbar is usually dark: draw the glyph white.
+    #[cfg(target_os = "macos")]
+    let img = image::load_from_memory(include_bytes!("../../assets/tray.png")).expect("tray icon");
     #[cfg(not(target_os = "macos"))]
-    for px in rgba.chunks_exact_mut(4) {
-        px[0] = 255;
-        px[1] = 255;
-        px[2] = 255;
-    }
-    Icon::from_rgba(rgba, w, h).expect("icon")
+    let img = image::load_from_memory(include_bytes!("../../assets/icon-256.png"))
+        .expect("tray icon")
+        .resize_exact(32, 32, image::imageops::FilterType::Lanczos3);
+    let img = img.into_rgba8();
+    let (w, h) = img.dimensions();
+    Icon::from_rgba(img.into_raw(), w, h).expect("icon")
 }
 
 impl Tray {

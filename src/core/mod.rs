@@ -3,6 +3,7 @@ pub mod config;
 pub mod db;
 pub mod downloader;
 pub mod engine;
+pub mod instance;
 pub mod library;
 pub mod matcher;
 pub mod model;

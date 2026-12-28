@@ -57,6 +57,7 @@ fn en(key: &str) -> Option<&'static str> {
         "settings.daily" => "Daily sync",
         "settings.hour" => "Sync hour",
         "settings.login" => "Launch at login",
+        "settings.close_to_tray" => "Keep running when window is closed",
         "settings.lyrics" => "Fetch lyrics (LRCLIB)",
         "settings.autoupdate" => "Check for updates",
         "settings.client_id" => "Spotify Client ID",

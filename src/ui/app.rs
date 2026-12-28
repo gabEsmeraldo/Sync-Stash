@@ -8,13 +8,14 @@ use gpui::{
     WindowOptions, div, prelude::*, px, size,
 };
 
+use super::native_window;
 use super::text_input::TextInput;
 use super::theme;
 use super::tray::{Tray, TrayAction};
 use crate::core::config::{AudioFormat, BITRATES, REDIRECT_URI, Settings};
 use crate::core::engine::{Command, EngineState, Handle};
 use crate::core::model::{SourceKind, TrackStatus};
-use crate::core::{autostart, updater};
+use crate::core::{autostart, instance, updater};
 use crate::i18n::t;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -102,6 +103,10 @@ impl Stash {
             }
         }
 
+        if instance::show_requested() {
+            self.open_window(cx);
+        }
+
         let due_check = self
             .last_schedule_check
             .is_none_or(|i| i.elapsed() > Duration::from_secs(60));
@@ -182,7 +187,10 @@ impl Stash {
     pub fn open_window(&mut self, cx: &mut Context<Self>) {
         if let Some(handle) = self.window {
             if handle
-                .update(cx, |_, window, _| window.activate_window())
+                .update(cx, |_, window, _| {
+                    native_window::unhide(window);
+                    window.activate_window();
+                })
                 .is_ok()
             {
                 cx.activate(true);
@@ -205,7 +213,19 @@ impl Stash {
                     window_min_size: Some(size(px(640.), px(420.))),
                     ..Default::default()
                 },
-                move |_, _| root,
+                move |window, cx| {
+                    let stash = root.clone();
+                    window.on_window_should_close(cx, move |window, cx| {
+                        let s = stash.read(cx);
+                        // Without a tray icon there would be no way back.
+                        if s.settings.close_to_tray && s.tray.is_some() {
+                            return !native_window::hide(window);
+                        }
+                        cx.quit();
+                        true
+                    });
+                    root
+                },
             );
             if let Ok(handle) = result {
                 this.update(cx, |s, _| s.window = Some(handle.into()));
@@ -861,6 +881,12 @@ impl Stash {
                 "boot",
                 s.launch_at_login,
                 |s| s.launch_at_login = !s.launch_at_login,
+                cx,
+            )))
+            .child(row(t("settings.close_to_tray")).child(toggle(
+                "tray",
+                s.close_to_tray,
+                |s| s.close_to_tray = !s.close_to_tray,
                 cx,
             )))
             .child(row(t("settings.lyrics")).child(toggle("lyrics", s.fetch_lyrics, |s| s.fetch_lyrics = !s.fetch_lyrics, cx)))

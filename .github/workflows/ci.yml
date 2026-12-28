@@ -18,3 +18,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
       - run: cargo build --locked --release
+      - name: Window and tray smoke test
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        # Overwrites %APPDATA%\Stash\settings.json, so only run it on CI.
+        run: packaging/windows/smoke-test.ps1

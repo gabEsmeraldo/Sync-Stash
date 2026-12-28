@@ -47,6 +47,7 @@ pub fn install() -> Result<()> {
 }
 
 pub fn restart() -> ! {
+    super::instance::release();
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::process::Command::new(exe).spawn();
     }

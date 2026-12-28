@@ -64,6 +64,8 @@ pub struct Settings {
     pub auto_sync: bool,
     pub client_id: String,
     pub launch_at_login: bool,
+    /// Closing the window leaves Stash running in the tray.
+    pub close_to_tray: bool,
     pub fetch_lyrics: bool,
     pub auto_update: bool,
     pub language: String,
@@ -80,6 +82,7 @@ impl Default for Settings {
             auto_sync: true,
             client_id: String::new(),
             launch_at_login: true,
+            close_to_tray: true,
             fetch_lyrics: false,
             auto_update: true,
             language: "en".into(),
