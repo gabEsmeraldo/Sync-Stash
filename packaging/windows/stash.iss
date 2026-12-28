@@ -14,6 +14,8 @@ OutputBaseFilename=Stash-{#AppVersion}-windows-x64-setup
 Compression=lzma2
 SolidCompression=yes
 DisableProgramGroupPage=yes
+; Closing the window only hides it to the tray, so Setup has to end the process.
+CloseApplications=force
 SetupIconFile=..\..\assets\icon.ico
 UninstallDisplayIcon={app}\stash.exe
 

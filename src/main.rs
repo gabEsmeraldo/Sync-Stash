@@ -7,10 +7,13 @@ mod ui;
 use gpui::Application;
 
 fn main() {
+    let background = std::env::args().any(|a| a == "--background");
+    if !core::instance::claim(!background) {
+        return;
+    }
     tracing_subscriber::fmt().with_env_filter("stash=info").init();
     let settings = core::config::Settings::load();
     i18n::init(&settings.language);
-    let background = std::env::args().any(|a| a == "--background");
 
     let engine = match core::engine::start(settings.clone()) {
         Ok(e) => e,
