@@ -47,6 +47,7 @@ fn en(key: &str) -> Option<&'static str> {
         "review.paste" => "Paste a YouTube link…",
         "review.use" => "Use link",
         "review.retry" => "Retry search",
+        "review.retry_all" => "Retry all",
         "review.accept" => "Looks right",
         "settings.folder" => "Music folder",
         "settings.choose" => "Choose…",

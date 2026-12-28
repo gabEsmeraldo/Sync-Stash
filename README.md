@@ -40,7 +40,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit together
 1. Reads your playlists, Liked Songs and Liked Albums from the Spotify Web API.
 2. For every track not yet in your folder, searches **YouTube Music** first, then **regular YouTube**, and scores each result on title, artist and duration.
 3. High-confidence matches are downloaded with yt-dlp, converted with ffmpeg and tagged from Spotify (title, artists, album, track/disc, year, ISRC, cover art; optional lyrics from LRCLIB).
-4. Medium-confidence matches are downloaded but flagged in **Review** so you can double-check. Tracks with no usable match wait in **Review**, where you can paste a YouTube link.
+4. Medium-confidence matches are downloaded but flagged in **Review** so you can double-check. Tracks with no usable match wait in **Review**, where you can paste a YouTube link or press **Retry all** to search again for everything that failed or had no match.
 5. Each selected playlist is written as an `.m3u8` file in `Playlists/`, pointing at the songs instead of copying them.
 
 Files are laid out as `Artist/Album/NN - Title.mp3`. Songs already in the folder are detected (by Spotify ID, ISRC or artist + title) and never downloaded twice. Nothing is ever deleted automatically.
