@@ -27,6 +27,8 @@ pub enum Command {
     /// Accept a medium-confidence download as correct.
     Accept(String),
     Retry(String),
+    /// Retry every failed or unmatched song.
+    RetryAll,
     UpdateSettings(Settings),
 }
 
@@ -115,6 +117,7 @@ impl Engine {
                 }
                 Command::UseUrl(id, url) => self.busy("Downloading", |e| e.single(&id, Some(url))),
                 Command::Retry(id) => self.busy("Searching", |e| e.single(&id, None)),
+                Command::RetryAll => self.busy("Retrying", |e| e.retry_all()),
                 Command::Accept(id) => {
                     let r = self.db.set_status(&id, TrackStatus::Done, Some(1.0), None, None, None);
                     self.refresh_views();
@@ -279,43 +282,68 @@ impl Engine {
         self.refresh_views();
 
         let wanted = self.db.wanted_tracks()?;
+        let counts = self.process_all(wanted, &tools);
+
+        library::write_playlists(&self.db, &music_dir)?;
+        let now = Local::now();
+        self.db.set_meta("last_sync", &now.to_rfc3339())?;
+        self.state.lock().unwrap().last_sync = Some(now);
+        self.report("Sync", counts);
+        Ok(())
+    }
+
+    /// Search and download again every song that failed or had no match.
+    /// Songs waiting for a match check are already downloaded, so they stay.
+    fn retry_all(&mut self) -> Result<()> {
+        let music_dir = self.settings.music_dir.clone().context("Choose a music folder in Settings")?;
+        std::fs::create_dir_all(&music_dir)?;
+        let tools = self.tools()?;
+        let tracks = self.db.tracks_with_status(&[TrackStatus::Review, TrackStatus::Failed])?;
+        let counts = self.process_all(tracks, &tools);
+        library::write_playlists(&self.db, &music_dir)?;
+        self.report("Retry", counts);
+        Ok(())
+    }
+
+    /// Run `process` over all tracks on the worker pool.
+    /// Returns how many were downloaded, need review and failed.
+    fn process_all(&self, tracks: Vec<Track>, tools: &Tools) -> (usize, usize, usize) {
         {
             let mut s = self.state.lock().unwrap();
-            s.queued = wanted.len();
+            s.queued = tracks.len();
             s.finished = 0;
-            s.phase = format!("Downloading {} songs", wanted.len());
+            s.phase = format!("Downloading {} songs", tracks.len());
         }
-        let queue = Mutex::new(VecDeque::from(wanted));
-        let counts = Mutex::new((0usize, 0usize, 0usize)); // done, review, failed
+        let queue = Mutex::new(VecDeque::from(tracks));
+        let counts = Mutex::new((0usize, 0usize, 0usize));
         let workers = self.settings.concurrency.clamp(1, 8);
         std::thread::scope(|scope| {
             for _ in 0..workers {
                 scope.spawn(|| {
                     loop {
                         let Some(track) = queue.lock().unwrap().pop_front() else { break };
-                        let outcome = self.process(&track, None, &tools);
-                        let mut c = counts.lock().unwrap();
-                        match outcome {
-                            TrackStatus::Done | TrackStatus::Verify => c.0 += 1,
-                            TrackStatus::Review => c.1 += 1,
-                            _ => c.2 += 1,
+                        let outcome = self.process(&track, None, tools);
+                        {
+                            let mut c = counts.lock().unwrap();
+                            match outcome {
+                                TrackStatus::Done | TrackStatus::Verify => c.0 += 1,
+                                TrackStatus::Review => c.1 += 1,
+                                _ => c.2 += 1,
+                            }
                         }
                         self.state.lock().unwrap().finished += 1;
+                        // Keep the Review list current during long runs.
+                        self.refresh_views();
                     }
                 });
             }
         });
+        self.state.lock().unwrap().queued = 0;
+        counts.into_inner().unwrap()
+    }
 
-        library::write_playlists(&self.db, &music_dir)?;
-        let now = Local::now();
-        self.db.set_meta("last_sync", &now.to_rfc3339())?;
-        let (done, review, failed) = *counts.lock().unwrap();
-        {
-            let mut s = self.state.lock().unwrap();
-            s.last_sync = Some(now);
-            s.queued = 0;
-        }
-        self.log(format!("Sync finished: {done} new, {review} to review, {failed} failed"));
+    fn report(&self, what: &str, (done, review, failed): (usize, usize, usize)) {
+        self.log(format!("{what} finished: {done} new, {review} to review, {failed} failed"));
         if done + review + failed > 0 {
             notify(&format!(
                 "{done} new song{}{}{}",
@@ -324,7 +352,6 @@ impl Engine {
                 if failed > 0 { format!(", {failed} failed") } else { String::new() },
             ));
         }
-        Ok(())
     }
 
     fn single(&mut self, id: &str, url: Option<String>) -> Result<()> {
@@ -397,4 +424,64 @@ pub fn notify(body: &str) {
         .summary("Stash")
         .body(body)
         .show();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Network test: `cargo test -- --ignored retry_all`
+    #[test]
+    #[ignore]
+    fn retry_all_redoes_failed_and_unmatched_only() {
+        let dir = std::env::temp_dir().join(format!("stash-retry-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Arc::new(Db::open(&dir.join("stash.db")).unwrap());
+        for (id, title, status) in [
+            ("failed", "Karma Police", TrackStatus::Failed),
+            ("review", "No Surprises", TrackStatus::Review),
+            ("verify", "Lucky", TrackStatus::Verify),
+        ] {
+            db.upsert_track(&Track {
+                spotify_id: id.into(),
+                title: title.into(),
+                artists: vec!["Radiohead".into()],
+                album: "OK Computer".into(),
+                album_artist: "Radiohead".into(),
+                track_no: 1,
+                disc_no: 1,
+                year: "1997".into(),
+                duration_ms: if id == "failed" { 264_066 } else { 229_120 },
+                isrc: None,
+                cover_url: None,
+                status,
+                confidence: None,
+                source_url: None,
+                path: None,
+                error: None,
+            })
+            .unwrap();
+            db.set_status(id, status, None, None, None, Some("old error")).unwrap();
+        }
+        let mut engine = Engine {
+            db: db.clone(),
+            state: Arc::default(),
+            settings: Settings { music_dir: Some(dir.join("music")), ..Settings::default() },
+            tools: Tools::locate(),
+        };
+        engine.retry_all().unwrap();
+
+        for id in ["failed", "review"] {
+            let t = db.track(id).unwrap().unwrap();
+            assert!(matches!(t.status, TrackStatus::Done | TrackStatus::Verify), "{id}: {:?}", t.error);
+            assert!(std::path::Path::new(&t.path.unwrap()).exists());
+        }
+        let untouched = db.track("verify").unwrap().unwrap();
+        assert_eq!(untouched.status, TrackStatus::Verify);
+        assert!(untouched.path.is_none());
+        let state = engine.state.lock().unwrap();
+        assert_eq!((state.finished, state.queued), (2, 0));
+        drop(state);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

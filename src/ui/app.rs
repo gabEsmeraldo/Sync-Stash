@@ -651,7 +651,33 @@ impl Stash {
     }
 
     fn render_review(&self, cx: &mut Context<Self>) -> AnyElement {
-        let mut col = div().flex().flex_col().gap(px(10.)).child(self.heading(t("tab.review")));
+        let retryable = self
+            .snap
+            .review
+            .iter()
+            .filter(|t| matches!(t.status, TrackStatus::Review | TrackStatus::Failed))
+            .count();
+        let retry_all = (retryable > 0).then(|| {
+            button("retry-all", format!("{} ({retryable})", t("review.retry_all")), true)
+                .flex_none()
+                .when(self.snap.running, |b| b.opacity(0.6))
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    if !this.snap.running {
+                        // Block a second click until the next engine snapshot.
+                        this.snap.running = true;
+                        this.engine.send(Command::RetryAll);
+                        cx.notify();
+                    }
+                }))
+        });
+        let mut col = div().flex().flex_col().gap(px(10.)).child(
+            div()
+                .flex()
+                .justify_between()
+                .items_start()
+                .child(self.heading(t("tab.review")))
+                .children(retry_all),
+        );
         if self.snap.review.is_empty() {
             col = col.child(muted(t("review.empty")));
         }

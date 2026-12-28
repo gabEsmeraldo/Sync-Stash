@@ -39,14 +39,14 @@ flowchart LR
 ## UI layer (`src/ui`)
 
 - **`app.rs`** holds the `Stash` entity: the latest `EngineState` snapshot, the local copy of `Settings`, the active tab and per-row text inputs. A GPUI task ticks every 250 ms: it copies a fresh snapshot from the engine, polls the tray for clicks, updates the tray status line and fires the daily sync when the configured hour (`sync_hour`) arrives and `auto_sync` is on.
-- Tabs: **Library** (sources with checkboxes and progress), **Queue** (active jobs with stage and progress), **Review** (low/medium-confidence tracks: accept, retry, or paste a YouTube URL) and **Settings** (Client ID, music folder picker, format, bitrate, concurrency, daily sync, lyrics, launch at login, auto-update).
+- Tabs: **Library** (sources with checkboxes and progress), **Queue** (active jobs with stage and progress), **Review** (low/medium-confidence tracks: accept, retry one or all, or paste a YouTube URL) and **Settings** (Client ID, music folder picker, format, bitrate, concurrency, daily sync, lyrics, launch at login, auto-update).
 - **`tray.rs`** builds the menu (status · Sync now · Open · Quit) with `tray-icon`; on macOS the icon is a template image so it follows the menu bar's light/dark appearance.
 - **`text_input.rs`** is a small hand-written text field (GPUI 0.2 ships no input widget), and `theme.rs` holds the colour palette.
 - Updates are checked on GPUI's background executor (`updater.rs`, using `self_update` against this repo's GitHub Releases), so network I/O never runs on the UI thread.
 
 ## Engine and threading (`src/core/engine.rs`)
 
-The engine is deliberately synchronous: a plain thread blocking on `mpsc::Receiver<Command>`. Commands are `Login`, `Logout`, `RefreshSources`, `Sync`, `SetSelected`, `UseUrl`, `Accept`, `Retry` and `UpdateSettings`. Because commands are handled one at a time, two syncs can never overlap.
+The engine is deliberately synchronous: a plain thread blocking on `mpsc::Receiver<Command>`. Commands are `Login`, `Logout`, `RefreshSources`, `Sync`, `SetSelected`, `UseUrl`, `Accept`, `Retry`, `RetryAll` and `UpdateSettings`. Because commands are handled one at a time, two syncs can never overlap.
 
 State flows back through `Arc<Mutex<EngineState>>` (running flag, phase text, current jobs, counters, sources, review list, a rolling log, last error). The UI only ever clones it; it never waits on the engine.
 
